@@ -1,0 +1,542 @@
+<!DOCTYPE html>
+<html lang="es" class="relative overflow-x-hidden">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Fair Ballot | Estadísticas y Votaciones Globales</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght=300;400;600;700;800&display=swap');
+        body { font-family: 'Plus Jakarta Sans', sans-serif; background-color: #0b0f19; color: #f3f4f6; }
+        .gold-gradient { background: linear-gradient(135deg, #bf953f 0%, #fcf6ba 25%, #b38728 50%, #fbf5b7 100%); }
+        .card-blur { background: rgba(17, 24, 39, 0.6); backdrop-filter: blur(16px); border: 1px solid rgba(255, 255, 255, 0.05); }
+        dialog::backdrop { background: rgba(0, 0, 0, 0.7); backdrop-filter: blur(4px); }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col justify-between relative overflow-x-hidden">
+
+    <div class="absolute top-0 left-1/4 w-96 h-96 bg-amber-500/10 rounded-full blur-[120px] pointer-events-none z-0"></div>
+    <div class="absolute top-1/3 right-1/4 w-96 h-96 bg-blue-500/5 rounded-full blur-[150px] pointer-events-none z-0"></div>
+
+    <div class="relative z-10 flex-grow">
+        <!-- NAVBAR -->
+        <nav class="w-full py-6 px-8 flex justify-between items-center max-w-7xl mx-auto border-b border-gray-800/50">
+            <div class="text-xl font-extrabold tracking-wider flex items-center gap-2">
+                <span class="gold-gradient bg-clip-text text-transparent">FAIR</span>BALLOT
+            </div>
+            <div class="flex items-center gap-4">
+                <!-- ÁREA DE AUTENTICACIÓN DINÁMICA -->
+                <div id="auth-session-area" class="flex items-center gap-2">
+                    <button id="btn-open-auth" class="text-xs font-bold bg-gray-900 border border-gray-800 text-white px-4 py-2 rounded-full hover:bg-gray-800 transition-all active:scale-95">
+                        🔑 Entrar / Registrarse
+                    </button>
+                </div>
+
+                <div class="text-xs text-gray-400 bg-gray-900/90 px-4 py-2 rounded-full border border-gray-800">
+                    Mis Votos Hoy: <span id="daily-user-counter" class="text-amber-400 font-bold">0</span>/5
+                </div>
+                <!-- BOTÓN DE DONACIONES -->
+                <a href="https://streamelements.com/nesti2008/tip" target="_blank" class="text-xs font-bold bg-gradient-to-r from-amber-500 to-yellow-400 text-black px-4 py-2 rounded-full hover:brightness-110 transition-all shadow-md active:scale-95">
+                    ☕ Apoyar Proyecto
+                </a>
+            </div>
+        </nav>
+
+        <!-- SECCIÓN DE MINIJUEGOS Y CLASIFICACIÓN -->
+        <section class="max-w-7xl mx-auto px-4 mt-12 grid grid-cols-1 lg:grid-cols-3 gap-8">
+            
+            <!-- MINIJUEGO: VERSUS SEMANAL DINÁMICO (Ocupa 2 columnas de 3 en pantallas grandes) -->
+            <div class="lg:col-span-2 card-blur rounded-3xl p-6 border border-amber-500/20 shadow-2xl bg-gradient-to-b from-gray-900/40 to-transparent">
+                <div class="flex justify-between items-center border-b border-gray-800/60 pb-4 mb-6">
+                    <div class="flex items-center gap-2">
+                        <span class="text-xl">⚔️</span>
+                        <div>
+                            <h2 class="text-sm font-extrabold tracking-wider text-amber-400 uppercase">Reto de la Semana</h2>
+                            <p class="text-xs text-gray-400 font-light" id="game-challenge-desc">Tiempo restante para votar: Calculando...</p>
+                        </div>
+                    </div>
+                    <div id="arena-status-badge" class="bg-amber-500/10 px-3 py-1 rounded-xl border border-amber-500/20 text-amber-400 text-[10px] font-bold uppercase font-mono">
+                        Hype Arena
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-7 items-center gap-4 mb-6">
+                    <button id="choice-a" disabled class="md:col-span-3 card-blur rounded-2xl p-5 border border-gray-800 text-center opacity-50 cursor-not-allowed transition-all duration-300 active:scale-95 flex flex-col items-center justify-center min-h-[120px] bg-gray-950/40">
+                        <h4 class="text-base font-bold text-white tracking-tight" id="game-name-a">Cargando...</h4>
+                        <p class="text-xs text-gray-500 mt-0.5" id="game-team-a">Club</p>
+                    </button>
+                    <div class="md:col-span-1 text-center font-black text-sm text-gray-600 font-mono">VS</div>
+                    <button id="choice-b" disabled class="md:col-span-3 card-blur rounded-2xl p-5 border border-gray-800 text-center opacity-50 cursor-not-allowed transition-all duration-300 active:scale-95 flex flex-col items-center justify-center min-h-[120px] bg-gray-950/40">
+                        <h4 class="text-base font-bold text-white tracking-tight" id="game-name-b">Cargando...</h4>
+                        <p class="text-xs text-gray-500 mt-0.5" id="game-team-b">Club</p>
+                    </button>
+                </div>
+
+                <!-- BARRA EN TIEMPO REAL -->
+                <div class="space-y-2 bg-gray-950/60 p-4 rounded-2xl border border-gray-800/80">
+                    <div class="flex justify-between text-[11px] font-semibold font-mono text-gray-400">
+                        <span id="label-bar-a">-: 50%</span>
+                        <span>Tendencia de Votos</span>
+                        <span id="label-bar-b">-: 50%</span>
+                    </div>
+                    <div class="w-full bg-gray-900 h-3 rounded-full overflow-hidden flex border border-gray-800">
+                        <div id="bar-progress-a" class="bg-gradient-to-r from-amber-500 to-yellow-400 h-full transition-all duration-500" style="width: 50%"></div>
+                        <div id="bar-progress-b" class="bg-gradient-to-r from-blue-500 to-cyan-400 h-full transition-all duration-500" style="width: 50%"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- LEADERBOARD DINÁMICA (Independiente) -->
+            <div class="lg:col-span-1 card-blur rounded-3xl p-6 border border-gray-800/80 shadow-2xl flex flex-col justify-between bg-gradient-to-b from-gray-950/20 to-transparent">
+                <div>
+                    <div class="flex items-center gap-2 border-b border-gray-800/60 pb-4 mb-4">
+                        <span class="text-xl">🏆</span>
+                        <div>
+                            <h2 class="text-sm font-extrabold tracking-wider text-blue-400 uppercase">Top Analistas</h2>
+                            <p class="text-[11px] text-gray-500 font-light">Clasificación global por XP de Arena</p>
+                        </div>
+                    </div>
+
+                    <!-- Lista de posiciones -->
+                    <div id="leaderboard-list" class="space-y-2 max-h-[220px] overflow-y-auto pr-1">
+                        <!-- Cargando usuarios de manera dinámica -->
+                        <div class="text-xs text-gray-500 text-center py-8 font-light">Cargando posiciones...</div>
+                    </div>
+                </div>
+
+                <div class="mt-4 pt-3 border-t border-gray-900 flex justify-between items-center text-[10px] text-gray-400">
+                    <span>Actualizado en tiempo real</span>
+                    <span class="text-amber-500 font-mono font-bold">Hype Arena MVP</span>
+                </div>
+            </div>
+        </section>
+
+        <!-- SEPARADOR -->
+        <div class="max-w-7xl mx-auto px-8 my-8"><hr class="border-gray-900"></div>
+
+        <!-- HEADER PRINCIPAL -->
+        <header class="max-w-4xl mx-auto text-center my-6 px-4">
+            <h1 class="text-4xl font-extrabold tracking-tight text-white">Ballot Global de Rendimiento</h1>
+            <p class="text-gray-400 mt-2 text-xs md:text-sm font-light">Explora las 5 grandes ligas de Europa. Filtra por posición y deja tu voto diario.</p>
+        </header>
+
+        <!-- BUSCADOR -->
+        <section class="max-w-md mx-auto px-4 mb-6">
+            <input id="search-input" type="text" placeholder="Buscar jugador..." class="w-full px-4 py-2.5 bg-gray-900 border border-gray-800 rounded-xl text-xs text-gray-200 focus:outline-none focus:border-amber-500/50 shadow-inner">
+        </section>
+
+        <!-- PESTAÑAS DE POSICIÓN -->
+        <section class="max-w-3xl mx-auto px-4 mb-6">
+            <div class="grid grid-cols-2 md:grid-cols-4 bg-gray-900/90 p-1 rounded-2xl border border-gray-800 gap-1 text-center shadow-lg">
+                <button id="pos-delantero" class="py-2.5 rounded-xl text-xs font-bold transition-all bg-amber-500 text-black shadow">🎯 Delanteros</button>
+                <button id="pos-mediocampista" class="py-2.5 rounded-xl text-xs font-bold transition-all text-gray-400 hover:text-white">🪄 Medios</button>
+                <button id="pos-defensa" class="py-2.5 rounded-xl text-xs font-bold transition-all text-gray-400 hover:text-white">🛡️ Defensas / Lat</button>
+                <button id="pos-portero" class="py-2.5 rounded-xl text-xs font-bold transition-all text-gray-400 hover:text-white">🧤 Porteros</button>
+            </div>
+        </section>
+
+        <!-- FILTROS DE LIGAS -->
+        <section class="max-w-4xl mx-auto px-4 mb-10 flex justify-center">
+            <div class="flex flex-wrap justify-center bg-gray-900/40 p-1 rounded-xl border border-gray-800/80 gap-1 text-[11px]" id="league-filters">
+                <button data-liga="global" class="px-3 py-1.5 rounded-lg transition-all bg-white/10 text-white font-semibold">Global</button>
+                <button data-liga="laliga" class="px-3 py-1.5 rounded-lg text-gray-400 hover:text-white transition-all">LaLiga 🇪🇸</button>
+                <button data-liga="premier" class="px-3 py-1.5 rounded-lg text-gray-400 hover:text-white transition-all">Premier 🏴</button>
+                <button data-liga="seriea" class="px-3 py-1.5 rounded-lg text-gray-400 hover:text-white transition-all">Serie A 🇮🇹</button>
+                <button data-liga="bundesliga" class="px-3 py-1.5 rounded-lg text-gray-400 hover:text-white transition-all">Bundesliga 🇩🇪</button>
+                <button data-liga="ligue1" class="px-3 py-1.5 rounded-lg text-gray-400 hover:text-white transition-all">Ligue 1 🇫🇷</button>
+            </div>
+        </section>
+
+        <!-- CONTENEDOR DE CARTAS -->
+        <main class="max-w-7xl mx-auto px-4 md:px-8 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6" id="players-container">
+            <!-- Cargando dinámico -->
+        </main>
+    </div>
+
+    <!-- MODAL INICIAR SESIÓN / REGISTRO -->
+    <dialog id="auth-modal" class="card-blur rounded-3xl p-6 w-full max-w-sm border border-gray-800 shadow-2xl z-50">
+        <h3 class="text-base font-bold text-white mb-1 tracking-tight">Acceso a Fair Ballot</h3>
+        <p class="text-gray-400 text-[11px] mb-4 font-light">Crea tu cuenta para competir en la Hype Arena y guardar tus rachas.</p>
+        <div class="space-y-3">
+            <input id="auth-email" type="email" placeholder="Tu correo electrónico" class="w-full px-4 py-2.5 bg-gray-900 border border-gray-800 rounded-xl text-xs text-white focus:outline-none focus:border-amber-500/50">
+            <input id="auth-password" type="password" placeholder="Contraseña (mínimo 6 caracteres)" class="w-full px-4 py-2.5 bg-gray-900 border border-gray-800 rounded-xl text-xs text-white focus:outline-none focus:border-amber-500/50">
+            <input id="auth-username" type="text" placeholder="Nombre de usuario (ej. nesti_king)" class="w-full px-4 py-2.5 bg-gray-900 border border-gray-800 rounded-xl text-xs text-white focus:outline-none focus:border-amber-500/50">
+            
+            <button id="btn-do-login" class="w-full bg-gray-800 text-white font-bold text-xs py-2.5 rounded-xl uppercase transition-all hover:bg-gray-750 mt-2">Iniciar Sesión</button>
+            <button id="btn-do-register" class="w-full bg-gradient-to-r from-amber-500 to-yellow-400 text-black font-bold text-xs py-2.5 rounded-xl uppercase transition-all hover:brightness-110">Crear Cuenta</button>
+        </div>
+        <button onclick="document.getElementById('auth-modal').close()" class="w-full text-center text-[10px] text-gray-500 mt-4 hover:text-white transition-colors">Cerrar ventana</button>
+    </dialog>
+
+    <!-- MODAL ALERTA -->
+    <dialog id="custom-alert" class="card-blur rounded-3xl p-6 text-center max-w-sm border border-gray-800 shadow-2xl z-50">
+        <div id="modal-icon" class="text-2xl mb-1">⚠️</div>
+        <h3 id="modal-title" class="text-base font-bold text-white mb-1">Atención</h3>
+        <p id="modal-message" class="text-gray-400 text-xs mb-4 font-light"></p>
+        <button onclick="document.getElementById('custom-alert').close()" class="w-full bg-amber-500 text-black font-bold text-xs py-2.5 rounded-xl uppercase transition-all">Entendido</button>
+    </dialog>
+
+    <!-- PIE DE PÁGINA (FOOTER) -->
+    <footer class="w-full bg-[#070a12] border-t border-gray-900 pt-12 pb-6 mt-20 relative z-10">
+        <div class="max-w-7xl mx-auto px-6 md:px-8 grid grid-cols-1 md:grid-cols-3 gap-8 pb-8 border-b border-gray-900">
+            <div class="space-y-3">
+                <div class="text-lg font-extrabold tracking-wider">
+                    <span class="gold-gradient bg-clip-text text-transparent">FAIR</span>BALLOT
+                </div>
+                <p class="text-xs text-gray-400 leading-relaxed max-w-xs font-light">
+                    Plataforma analítica e interactiva para la recopilación de estadísticas de rendimiento y votaciones de la comunidad sobre las 5 grandes ligas europeas.
+                </p>
+            </div>
+            <div>
+                <h4 class="text-xs font-bold uppercase tracking-widest text-amber-400 mb-3">Categorías</h4>
+                <ul class="space-y-2 text-xs text-gray-400 font-light">
+                    <li><a href="#" class="hover:text-amber-400 transition-colors">Delanteros de Élite</a></li>
+                    <li><a href="#" class="hover:text-amber-400 transition-colors">Constructores de Juego</a></li>
+                    <li><a href="#" class="hover:text-amber-400 transition-colors">Muro Defensivo</a></li>
+                    <li><a href="#" class="hover:text-amber-400 transition-colors">Guardianes del Arco</a></li>
+                </ul>
+            </div>
+            <div>
+                <h4 class="text-xs font-bold uppercase tracking-widest text-blue-400 mb-3">Sustentabilidad</h4>
+                <p class="text-xs text-gray-400 font-light mb-3 leading-relaxed">
+                    Mantenemos este sitio libre de anuncios molestos gracias a las contribuciones directas de la comunidad.
+                </p>
+                <a href="https://streamelements.com/nesti2008/tip" target="_blank" class="inline-flex items-center gap-2 text-xs font-semibold bg-gray-900 border border-gray-800 text-amber-400 px-4 py-2 rounded-xl hover:bg-gray-850 transition-all">
+                    <span>☕</span> Donar un café al desarrollador
+                </a>
+            </div>
+        </div>
+        <div class="max-w-7xl mx-auto px-6 md:px-8 pt-6 flex flex-col md:flex-row justify-between items-center gap-4 text-[11px] text-gray-500 font-light">
+            <p>&copy; 2026 Fair Ballot. Todos los derechos reservados. Datos consolidados para fines informativos y de entretenimiento.</p>
+        </div>
+    </footer>
+
+    <!-- LÓGICA DE PROGRAMACIÓN -->
+    <script type="module">
+        import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
+
+        const SUPABASE_URL = "https://mbzmxykxbmsibygqerhj.supabase.co"; 
+        const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1iem14eWt4Ym1zaWJ5Z3FlcmhqIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODI0ODYzOTAsImV4cCI6MjA5ODA2MjM5MH0.DwBBMvmdvy2xVJub2zyIoOIxxNLJI0Mm5-Ky8GbLVFc";
+        const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+        let jugadores = []; 
+        let ligaActual = 'global';
+        let posicionActual = 'delantero';
+        let textoBusqueda = '';
+        
+        let usuarioActual = null;
+        let versusActivo = null;
+        let temporizadorArena = null;
+
+        function mostrarAlerta(msg, title="Aviso", icon="⚠️") {
+            const m = document.getElementById('custom-alert');
+            document.getElementById('modal-title').innerText = title;
+            document.getElementById('modal-message').innerText = msg;
+            document.getElementById('modal-icon').innerText = icon;
+            m.showModal();
+        }
+
+        function obtenerVotosDelDia() {
+            const hoy = new Date().toDateString();
+            let r = JSON.parse(localStorage.getItem('fb_votes')) || { fecha: hoy, cantidad: 0, historial: [] };
+            if (r.fecha !== hoy) r = { fecha: hoy, cantidad: 0, historial: [] };
+            return r;
+        }
+
+        // CONTROLADOR DE SESIÓN COMPACTO
+        async function gestionarSesionUsuario() {
+            const { data: { session } } = await supabase.auth.getSession();
+            if(session) {
+                usuarioActual = session.user;
+                const { data: profile } = await supabase.from('profiles').select('username').eq('id', usuarioActual.id).maybeSingle();
+                
+                document.getElementById('auth-session-area').innerHTML = `
+                    <div class="text-right mr-1">
+                        <p class="text-[11px] font-bold text-amber-400 font-mono">👤 ${profile?.username || 'Usuario'}</p>
+                    </div>
+                    <button id="btn-logout" class="text-[10px] font-bold bg-red-500/10 border border-red-500/20 text-red-400 px-3 py-1.5 rounded-full hover:bg-red-500 hover:text-white transition-all">
+                        Salir
+                    </button>
+                `;
+                document.getElementById('btn-logout').onclick = async () => {
+                    await supabase.auth.signOut();
+                    window.location.reload();
+                };
+            }
+            cargarDatos();
+            cargarLeaderboard(); // Invocación de la tabla de posiciones al iniciar
+        }
+
+        // CONTROLADOR DE CARGA DE LA LEADERBOARD INDEPENDIENTE
+        async function cargarLeaderboard() {
+            const { data: perfiles, error } = await supabase
+                .from('profiles')
+                .select('username, xp_arena, racha_arena')
+                .order('xp_arena', { ascending: false })
+                .limit(10); // Cargamos el Top 10
+
+            const listContainer = document.getElementById('leaderboard-list');
+            if (error || !perfiles || perfiles.length === 0) {
+                listContainer.innerHTML = `<div class="text-xs text-gray-600 text-center py-8">No hay registros de clasificación aún.</div>`;
+                return;
+            }
+
+            listContainer.innerHTML = "";
+            perfiles.forEach((p, idx) => {
+                let medalla = `<span class="w-5 text-gray-500 font-mono font-bold text-[11px] text-center">${idx + 1}</span>`;
+                if(idx === 0) medalla = `<span class="w-5 text-center text-sm">🥇</span>`;
+                if(idx === 1) medalla = `<span class="w-5 text-center text-sm">🥈</span>`;
+                if(idx === 2) medalla = `<span class="w-5 text-center text-sm">🥉</span>`;
+
+                listContainer.innerHTML += `
+                    <div class="flex justify-between items-center bg-gray-900/40 p-2.5 rounded-xl border border-gray-800/40 hover:border-gray-800 transition-colors">
+                        <div class="flex items-center gap-2">
+                            ${medalla}
+                            <span class="text-xs font-semibold text-gray-200 truncate max-w-[110px]">${p.username || 'Anónimo'}</span>
+                        </div>
+                        <div class="flex items-center gap-3 font-mono text-[10px]">
+                            <span class="text-amber-400 font-bold">${p.xp_arena || 0} XP</span>
+                            <span class="text-blue-400 bg-blue-500/5 border border-blue-500/10 px-1.5 py-0.5 rounded-md">🔥 ${p.racha_arena || 0}</span>
+                        </div>
+                    </div>
+                `;
+            });
+        }
+
+        // ASIGNACIÓN DE MODAL AUTH
+        document.getElementById('btn-open-auth').onclick = () => document.getElementById('auth-modal').showModal();
+
+        document.getElementById('btn-do-register').onclick = async () => {
+            const email = document.getElementById('auth-email').value;
+            const password = document.getElementById('auth-password').value;
+            const username = document.getElementById('auth-username').value;
+
+            if(!email || !password || !username) { alert("Llena todos los campos."); return; }
+            
+            const { data, error } = await supabase.auth.signUp({ email, password });
+            if (error) { alert(error.message); return; }
+            
+            if(data.user) {
+                await supabase.from('profiles').insert([{ id: data.user.id, username: username, xp_arena: 0, racha_arena: 0 }]);
+                alert("¡Registro completo!");
+                window.location.reload();
+            }
+        };
+
+        document.getElementById('btn-do-login').onclick = async () => {
+            const email = document.getElementById('auth-email').value;
+            const password = document.getElementById('auth-password').value;
+            const { error } = await supabase.auth.signInWithPassword({ email, password });
+            if(error) { alert(error.message); return; }
+            window.location.reload();
+        };
+
+        async function cargarDatos() {
+            const { data, error } = await supabase.from('jugadores').select('*');
+            if (!error && data) {
+                jugadores = data;
+                render();
+                initVersusSecure();
+            }
+        }
+
+        // VERSUS DE 12 HORAS Y CONTROL SEGURO
+        async function initVersusSecure() {
+            const { data: versus, error } = await supabase.from('versus_history').select('*, jugador_a:jugador_a_id(*), jugador_b:jugador_b_id(*)').eq('estado', 'activo').maybeSingle();
+            
+            if (error || !versus) {
+                document.getElementById('game-challenge-desc').innerText = "No hay versus de Arena activo esta semana.";
+                return;
+            }
+
+            versusActivo = versus;
+            const jA = versus.jugador_a;
+            const jB = versus.jugador_b;
+
+            document.getElementById('game-name-a').innerText = jA.nombre;
+            document.getElementById('game-team-a').innerText = jA.equipo || 'Club';
+            document.getElementById('game-name-b').innerText = jB.nombre;
+            document.getElementById('game-team-b').innerText = jB.equipo || 'Club';
+
+            const vA = parseInt(jA.votos_comunidad || 0), vB = parseInt(jB.votos_comunidad || 0);
+            const total = vA + vB;
+            const pA = total > 0 ? Math.round((vA/total)*100) : 50;
+            const pB = 100 - pA;
+
+            document.getElementById('label-bar-a').innerText = `${jA.nombre}: ${pA}%`;
+            document.getElementById('label-bar-b').innerText = `${jB.nombre}: ${pB}%`;
+            document.getElementById('bar-progress-a').style.width = `${pA}%`;
+            document.getElementById('bar-progress-b').style.width = `${pB}%`;
+
+            const tiempoInicio = new Date(versus.fecha_inicio).getTime();
+            const tiempoLimite = tiempoInicio + (12 * 60 * 60 * 1000);
+
+            if(temporizadorArena) clearInterval(temporizadorArena);
+
+            temporizadorArena = setInterval(() => {
+                const ahora = new Date().getTime();
+                const diferencia = tiempoLimite - ahora;
+
+                if(diferencia <= 0) {
+                    clearInterval(temporizadorArena);
+                    document.getElementById('game-challenge-desc').innerText = "🔒 El tiempo de votación expiró. Esperando partidos reales.";
+                    document.getElementById('choice-a').disabled = true;
+                    document.getElementById('choice-b').disabled = true;
+                    document.getElementById('choice-a').className = "md:col-span-3 card-blur rounded-2xl p-5 border border-gray-800 text-center opacity-40 cursor-not-allowed flex flex-col items-center justify-center min-h-[120px] bg-gray-950/40";
+                    document.getElementById('choice-b').className = "md:col-span-3 card-blur rounded-2xl p-5 border border-gray-800 text-center opacity-40 cursor-not-allowed flex flex-col items-center justify-center min-h-[120px] bg-gray-950/40";
+                } else {
+                    const hrs = Math.floor((diferencia % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
+                    const mins = Math.floor((diferencia % (1000 * 60 * 60)) / (1000 * 60));
+                    const segs = Math.floor((diferencia % (1000 * 60)) / 1000);
+                    
+                    const pos = (jA.posicion || '').toLowerCase();
+                    let textoReto = "Goles y Asistencias";
+                    if(pos === 'defensa') textoReto = "Duelos Uno contra Uno";
+                    if(pos === 'portero') textoReto = "Atajadas Claves";
+                    
+                    document.getElementById('game-challenge-desc').innerText = `⏳ Cierre en: ${hrs}h ${mins}m ${segs}s | Reto: Máximo G/A en la jornada`;
+
+                    if(usuarioActual) {
+                        document.getElementById('choice-a').disabled = false;
+                        document.getElementById('choice-a').className = "md:col-span-3 card-blur rounded-2xl p-5 border border-gray-800 text-center hover:border-amber-500/40 cursor-pointer transition-all duration-300 active:scale-95 flex flex-col items-center justify-center min-h-[120px] bg-gray-950/40";
+                        document.getElementById('choice-b').disabled = false;
+                        document.getElementById('choice-b').className = "md:col-span-3 card-blur rounded-2xl p-5 border border-gray-800 text-center hover:border-blue-500/40 cursor-pointer transition-all duration-300 active:scale-95 flex flex-col items-center justify-center min-h-[120px] bg-gray-950/40";
+                    } else {
+                        document.getElementById('game-challenge-desc').innerText = "🔑 Inicia sesión para guardar tu predicción en el ranking.";
+                    }
+                }
+            }, 1000);
+
+            document.getElementById('choice-a').onclick = () => procesarVotoVersusSeguro(jA.id);
+            document.getElementById('choice-b').onclick = () => procesarVotoVersusSeguro(jB.id);
+        }
+
+        async function procesarVotoVersusSeguro(jugadorElegidoId) {
+            if(!usuarioActual) { mostrarAlerta("Debes iniciar sesión para votar en la Arena."); return; }
+
+            const { data: yaVoto } = await supabase.from('predicciones').select('*').eq('user_id', usuarioActual.id).eq('versus_id', versusActivo.id);
+            
+            if(yaVoto && yaVoto.length > 0) {
+                mostrarAlerta("Ya enviaste tu predicción para este versus.", "Bloqueado", "🔒");
+                return;
+            }
+
+            const { error: insertError } = await supabase.from('predicciones').insert([{
+                user_id: usuarioActual.id,
+                versus_id: versusActivo.id,
+                jugador_elegido_id: jugadorElegidoId
+            }]);
+
+            if(!insertError) {
+                await supabase.from('jugadores').update({ votos_comunidad: parseInt(jugadores.find(j => j.id === jugadorElegidoId).votos_comunidad || 0) + 1 }).eq('id', jugadorElegidoId);
+                alert("¡Predicción guardada exitosamente!");
+                window.location.reload();
+            }
+        }
+
+        function render() {
+            const container = document.getElementById('players-container');
+            const r = obtenerVotosDelDia();
+            document.getElementById('daily-user-counter').innerText = r.cantidad;
+
+            const filPos = jugadores.filter(j => (j.posicion || '').toLowerCase() === posicionActual.toLowerCase());
+            const totalV = filPos.reduce((acc, j) => acc + parseInt(j.votos_comunidad || 0), 0);
+
+            let finalData = filPos.filter(j => {
+                const cLiga = (ligaActual === 'global' || (j.liga || '').toLowerCase() === ligaActual.toLowerCase());
+                const cBus = (j.nombre || '').toLowerCase().includes(textoBusqueda.toLowerCase());
+                return cLiga && cBus;
+            });
+
+            finalData.sort((a,b) => parseInt(b.votos_comunidad || 0) - parseInt(a.votos_comunidad || 0));
+            container.innerHTML = "";
+
+            finalData.forEach((j, index) => {
+                const vProp = parseInt(j.votos_comunidad || 0);
+                const porc = totalV > 0 ? ((vProp / totalV) * 100).toFixed(1) : 0;
+                const yaV = r.historial.includes(j.id);
+
+                let statLabel = "Asistencias";
+                let statValue = j.asistencias || 0;
+                if(posicionActual === 'defensa') { statLabel = "Duelos G."; statValue = j.duelos_ganados || 0; }
+                if(posicionActual === 'portero') { statLabel = "Atajadas"; statValue = j.atajadas || 0; }
+
+                container.innerHTML += `
+                    <div class="card-blur rounded-3xl p-5 relative overflow-hidden border border-gray-800/80">
+                        <span class="text-[10px] font-mono text-amber-400">PUESTO #${index+1}</span>
+                        <h3 class="text-lg font-bold text-white mt-1">${j.nombre}</h3>
+                        <p class="text-xs text-gray-500">${j.equipo || 'Club'} | <span class="uppercase font-mono">${j.liga}</span></p>
+                        
+                        <div class="grid grid-cols-2 gap-2 my-4 bg-gray-950/40 p-3 rounded-xl text-center border border-gray-900">
+                            <div>
+                                <span class="text-base font-bold text-white block">${j.goles || 0}</span>
+                                <span class="text-[9px] uppercase tracking-wider text-gray-500">Goles</span>
+                            </div>
+                            <div class="border-l border-gray-900">
+                                <span class="text-base font-bold text-white block">${statValue}</span>
+                                <span class="text-[9px] uppercase tracking-wider text-gray-500">${statLabel}</span>
+                            </div>
+                        </div>
+
+                        <div class="flex justify-between text-xs mb-3 font-mono">
+                            <span class="text-gray-500">Hype Votos</span>
+                            <span class="text-amber-400 font-bold">${vProp.toLocaleString()} (${porc}%)</span>
+                        </div>
+
+                        <button id="main-v-${j.id}" class="w-full font-bold text-xs py-2.5 rounded-xl border ${
+                            yaV ? 'bg-amber-500 text-black border-transparent cursor-default' : 'bg-gray-900 text-white border-gray-800 hover:bg-gray-800'
+                        }">
+                            ${yaV ? '✓ Registrado' : 'Votar'}
+                        </button>
+                    </div>
+                `;
+            });
+
+            finalData.forEach(j => {
+                const btn = document.getElementById(`main-v-${j.id}`);
+                if(btn && !r.historial.includes(j.id)) {
+                    btn.onclick = async () => {
+                        if(r.cantidad >= 5) { mostrarAlerta("Límite de 5 votos diarios."); return; }
+                        const { error } = await supabase.from('jugadores').update({ votos_comunidad: parseInt(j.votos_comunidad || 0)+1 }).eq('id', j.id);
+                        if(!error) {
+                            r.cantidad += 1; r.historial.push(j.id);
+                            localStorage.setItem('fb_votes', JSON.stringify(r));
+                            cargarDatos();
+                        }
+                    }
+                }
+            });
+        }
+
+        // CONTROLADORES DE EVENTOS ORIGINALES
+        document.getElementById('search-input').oninput = (e) => { textoBusqueda = e.target.value; render(); };
+
+        const tabs = ['delantero', 'mediocampista', 'defensa', 'portero'];
+        tabs.forEach(t => {
+            const el = document.getElementById(`pos-${t === 'mediocampista' ? 'mediocampista' : t === 'defensa' ? 'defensa' : t}`);
+            if(el) {
+                el.onclick = () => {
+                    posicionActual = t;
+                    tabs.forEach(x => {
+                        const btn = document.getElementById(`pos-${x === 'mediocampista' ? 'mediocampista' : x === 'defensa' ? 'defensa' : x}`);
+                        if(btn) { btn.className = "py-2.5 rounded-xl text-xs font-bold transition-all text-gray-400 hover:text-white"; }
+                    });
+                    el.className = "py-2.5 rounded-xl text-xs font-bold transition-all bg-amber-500 text-black shadow";
+                    render();
+                };
+            }
+        });
+
+        document.getElementById('league-filters').onclick = (e) => {
+            const btn = e.target.closest('button'); if (!btn) return;
+            ligaActual = btn.getAttribute('data-liga');
+            document.querySelectorAll('#league-filters button').forEach(b => b.className = "px-3 py-1.5 rounded-lg text-gray-400 hover:text-white transition-all");
+            btn.className = "px-3 py-1.5 rounded-lg transition-all bg-white/10 text-white font-semibold";
+            render();
+        };
+
+        // Inicializar flujos de datos
+        gestionarSesionUsuario();
+    </script>
+</body>
+</html>
